@@ -3,56 +3,32 @@
 const projects = [
   {
     key: "osuRequests",
-    repo: "ValoCookie/osu-Requests",
+    repo: "ValoCookie/osuStreamDeck",
     exactAsset: /^(?:osuStreamDeck|OsuRequests)\.exe$/i,
     statusIds: ["osu-status", "osu-status-detail"],
     buttonIds: ["osu-download", "osu-download-detail"],
-    fallback: "https://github.com/ValoCookie/osu-Requests/releases"
+    fallback: "https://github.com/ValoCookie/osuStreamDeck/releases/latest"
   },
   {
     key: "streamFlight",
     repo: "ValoCookie/streamflight",
-    exactAsset: /^StreamPreflight\.exe$/i,
+    exactAsset: /^(?:StreamPreflight|StreamFlight)\.exe$/i,
     statusIds: ["flight-status", "flight-status-detail"],
     buttonIds: ["flight-download", "flight-download-detail"],
-    fallback: "https://github.com/ValoCookie/streamflight/releases"
+    fallback: "https://github.com/ValoCookie/streamflight/releases/latest"
   }
 ];
 
-function normalizeVersion(value) {
-  return String(value || "").trim().replace(/^version\s*/i, "").replace(/^v/i, "");
+function stableVersion(value) {
+  const match = String(value || "").trim().match(/^v?(\d+\.\d+\.\d+)(?:\+[a-z0-9.-]+)?$/i);
+  return match ? match[1] : "";
 }
 
-function versionParts(value) {
-  const match = normalizeVersion(value).match(/^(\d+)(?:\.(\d+))?(?:\.(\d+))?/);
-  if (!match) return null;
-  return [Number(match[1] || 0), Number(match[2] || 0), Number(match[3] || 0)];
-}
-
-function compareVersions(a, b) {
-  const av = versionParts(a);
-  const bv = versionParts(b);
-  if (!av && !bv) return 0;
-  if (!av) return -1;
-  if (!bv) return 1;
-  for (let i = 0; i < 3; i += 1) {
-    if (av[i] !== bv[i]) return av[i] > bv[i] ? 1 : -1;
-  }
-  return 0;
-}
-
-function displayVersion(value) {
-  const normalized = normalizeVersion(value);
-  return normalized ? `v${normalized}` : "";
-}
-
-function preferredAsset(project, release) {
-  if (!Array.isArray(release?.assets)) return null;
-  const files = release.assets.filter((asset) => asset?.name && !/checksum|sha256/i.test(asset.name));
-  return files.find((asset) => project.exactAsset.test(asset.name))
-    || files.find((asset) => /\.exe$/i.test(asset.name) && !/(?:setup|installer)/i.test(asset.name))
-    || files.find((asset) => /\.zip$/i.test(asset.name))
-    || null;
+function downloadInfo(project, version, url) {
+  const prefix = `https://github.com/${project.repo}/releases/download/v${version}/`;
+  if (!version || typeof url !== "string" || !url.startsWith(prefix)) return null;
+  const name = url.slice(prefix.length);
+  return project.exactAsset.test(name) ? { version, url } : null;
 }
 
 function setText(ids, text) {
@@ -72,19 +48,14 @@ function setButtons(ids, text, href) {
 }
 
 function renderProject(project, info) {
-  const version = displayVersion(info?.version);
-  if (!version) {
+  if (!info) {
     setText(project.statusIds, "Latest release");
-    setButtons(project.buttonIds, "Open releases", project.fallback);
+    setButtons(project.buttonIds, "View latest release", project.fallback);
     return;
   }
 
-  setText(project.statusIds, `Latest release: ${version}`);
-  setButtons(
-    project.buttonIds,
-    `Download ${version}`,
-    info.downloadUrl || info.releaseUrl || project.fallback
-  );
+  setText(project.statusIds, `Latest release · v${info.version}`);
+  setButtons(project.buttonIds, `Download v${info.version}`, info.url);
 }
 
 async function loadManifest() {
@@ -107,43 +78,49 @@ async function loadGitHubRelease(project) {
     if (!response.ok) return null;
 
     const release = await response.json();
-    const asset = preferredAsset(project, release);
-    return {
-      version: release.tag_name || release.name || "",
-      releaseUrl: release.html_url || project.fallback,
-      downloadUrl: asset?.browser_download_url || release.html_url || project.fallback
-    };
+    if (release.draft || release.prerelease || !Array.isArray(release.assets)) return null;
+    const version = stableVersion(release.tag_name);
+    for (const asset of release.assets) {
+      if (asset?.state !== "uploaded" || !project.exactAsset.test(asset.name)) continue;
+      const info = downloadInfo(project, version, asset.browser_download_url);
+      if (info && info.url.endsWith(`/${asset.name}`)) return info;
+    }
   } catch {
-    return null;
+    // The website manifest still works when GitHub limits API calls.
   }
+  return null;
 }
 
 function manifestInfo(project, apps) {
   const app = apps?.[project.key];
-  if (!app) return null;
-  return {
-    version: app.version || "",
-    releaseUrl: app.release_url || project.fallback,
-    downloadUrl: app.download_url || app.release_url || project.fallback
-  };
+  if (!app || app.draft || app.prerelease || !/^[a-f0-9]{64}$/i.test(app.sha256)) return null;
+  return downloadInfo(project, stableVersion(app.version), app.download_url);
 }
 
-async function hydrateProject(project, apps) {
-  const manifest = manifestInfo(project, apps);
-  const github = await loadGitHubRelease(project);
-
-  let chosen = manifest || github;
-  if (manifest && github && compareVersions(github.version, manifest.version) > 0) {
-    chosen = github;
+function latestRelease(github, manifest) {
+  if (!github || !manifest) return github || manifest;
+  const published = github.version.split(".").map(Number);
+  const listed = manifest.version.split(".").map(Number);
+  for (let i = 0; i < published.length; i += 1) {
+    if (published[i] !== listed[i]) return published[i] > listed[i] ? github : manifest;
   }
-
-  renderProject(project, chosen);
+  return github;
 }
 
-(async () => {
-  const apps = await loadManifest();
-  await Promise.all(projects.map((project) => hydrateProject(project, apps)));
-})();
+async function loadDownloads() {
+  const visible = projects.filter((project) =>
+    project.buttonIds.some((id) => document.getElementById(id))
+  );
+  if (!visible.length) return;
+
+  const manifest = loadManifest();
+  await Promise.all(visible.map(async (project) => {
+    const [github, apps] = await Promise.all([loadGitHubRelease(project), manifest]);
+    renderProject(project, latestRelease(github, manifestInfo(project, apps)));
+  }));
+}
+
+loadDownloads();
 
 for (const element of document.querySelectorAll("[data-year]")) {
   element.textContent = new Date().getFullYear();

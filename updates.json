@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generated_at": "2026-11-23T23:50:13.116699Z",
+  "generated_at": "2026-12-22T20:44:26Z",
   "apps": {
     "osuRequests": {
       "display_name": "osu!StreamDeck",
@@ -16,14 +16,15 @@
     },
     "streamFlight": {
       "display_name": "StreamFlight",
-      "version": "1.3.2",
-      "release_url": "https://github.com/ValoCookie/streamflight/releases/tag/v1.3.2",
-      "download_url": "https://github.com/ValoCookie/streamflight/releases/download/v1.3.2/StreamPreflight.exe",
+      "version": "1.3.3",
+      "release_url": "https://github.com/ValoCookie/streamflight/releases/tag/v1.3.3",
+      "published_at": "2026-09-27T14:14:50Z",
+      "download_url": "https://github.com/ValoCookie/streamflight/releases/download/v1.3.3/StreamPreflight.exe",
+      "sha256": "d2a95c437e92611e945900dd1cebaf02d341fdd631a058f3fa9d4da5600dc232",
       "notes": [
-        "no clue"
+        "Updated the font and improved performance."
       ],
-      "mandatory": false,
-      "published_at": "2026-08-23T20:45:00Z"
+      "mandatory": false
     }
   }
 }
