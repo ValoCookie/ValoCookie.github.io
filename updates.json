@@ -1,18 +1,18 @@
 {
   "schema": 1,
-  "generated_at": "2026-12-22T20:44:26Z",
+  "generated_at": "2026-12-23T22:51:27.851664Z",
   "apps": {
     "osuRequests": {
       "display_name": "osu!StreamDeck",
-      "version": "4.7.2",
-      "release_url": "https://github.com/ValoCookie/osuStreamDeck/releases/tag/v4.7.2",
-      "download_url": "https://github.com/ValoCookie/osuStreamDeck/releases/download/v4.7.2/osuStreamDeck.exe",
-      "sha256": "06469a328d5d9ae9e69ef65c77dbd19111337717b341b694005e1220f7677aef",
+      "version": "4.7.3",
+      "release_url": "https://github.com/ValoCookie/osuStreamDeck/releases/tag/v4.7.3",
+      "download_url": "https://github.com/ValoCookie/osuStreamDeck/releases/download/v4.7.3/osuStreamDeck.exe",
+      "sha256": "2276c4f4adc734079b5f1ab23836386d4f59c60722749b470278b8049c8b552b",
       "notes": [
-        "fixed an odly specific issue where playing the gauntlet would destroy the fps of overlays"
+        "lots of changes/fixes, i recommend updating"
       ],
       "mandatory": true,
-      "published_at": "2026-11-23T23:50:13.116699Z"
+      "published_at": "2026-12-23T22:51:27.851664Z"
     },
     "streamFlight": {
       "display_name": "StreamFlight",
